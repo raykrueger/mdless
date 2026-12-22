@@ -388,15 +388,15 @@ impl App {
                 .collect::<String>()
                 .to_lowercase();
 
-            let mut start_pos = 0;
-            while let Some(pos) = line_text[start_pos..].find(&query) {
-                let actual_pos = start_pos + pos;
+            // match_indices yields byte offsets that always land on char
+            // boundaries; manual `start_pos + 1` slicing panicked when a
+            // multi-byte character started the match.
+            for (match_start, _) in line_text.match_indices(&query) {
                 results.push(SearchResult {
                     line_index,
-                    char_start: actual_pos,
-                    char_end: actual_pos + query.len(),
+                    char_start: match_start,
+                    char_end: match_start + query.len(),
                 });
-                start_pos = actual_pos + 1;
             }
         }
 
@@ -700,6 +700,30 @@ mod tests {
         // Test previous result
         app.previous_search_result();
         assert_eq!(app.search_state.current_result_index, Some(initial_index));
+    }
+
+    #[test]
+    fn test_search_multibyte_match_does_not_panic() {
+        let temp_file = NamedTempFile::new().unwrap();
+        fs::write(&temp_file, "café on the menu\nnaïve list\nplain text\n").unwrap();
+
+        let mut app = App::new(
+            temp_file.path().to_path_buf(),
+            false,
+            ThemeColors::from_theme(crate::theme::Theme::default()),
+        )
+        .unwrap();
+
+        app.search_state.query = "é".to_string();
+        app.perform_search();
+
+        assert_eq!(
+            app.search_state.results.len(),
+            1,
+            "expected exactly one 'é' match, got {:?}",
+            app.search_state.results
+        );
+        assert_eq!(app.search_state.current_result_index, Some(0));
     }
 
     #[test]
