@@ -64,6 +64,37 @@ pub struct SearchResult {
     pub char_end: usize,
 }
 
+/// Lowercase `text` while tracking where each lowercased byte came from.
+///
+/// `to_lowercase()` can change byte lengths (`ß` -> `ss`, `ẞ` -> `ß`), so
+/// byte offsets in the lowercased text are not offsets in the source text.
+/// `source_of[j]` is the byte offset of the source character that produced
+/// lowercased byte `j`; the final entry is `text.len()` so a match ending at
+/// the end of the lowercased text maps to the end of the source. Every entry
+/// is a char boundary in the source text.
+struct LowercaseFold {
+    lower: String,
+    source_of: Vec<usize>,
+}
+
+fn lowercase_offset_map(text: &str) -> LowercaseFold {
+    let mut fold = LowercaseFold {
+        lower: String::with_capacity(text.len()),
+        source_of: Vec::with_capacity(text.len() + 1),
+    };
+
+    for (offset, ch) in text.char_indices() {
+        let mut buf = [0u8; 4];
+        for lower_char in ch.to_lowercase() {
+            fold.lower.push_str(lower_char.encode_utf8(&mut buf));
+            fold.source_of.push(offset);
+        }
+    }
+    fold.source_of.push(text.len());
+
+    fold
+}
+
 pub struct App {
     file_path: PathBuf,
     file_name: String,
@@ -464,29 +495,31 @@ impl App {
                 let mut final_spans = Vec::new();
                 for span in line.spans.iter() {
                     let text = span.content.as_ref();
-                    let text_lower = text.to_lowercase();
+                    // Match in lowercase space, slice in original space: the
+                    // map translates lowercased byte offsets back to char
+                    // boundaries of `text`, which to_lowercase() can shift
+                    // (ß -> ss, ẞ -> ß).
+                    let folded = lowercase_offset_map(text);
                     let mut start = 0;
 
-                    while let Some(pos) = text_lower[start..].find(&query) {
-                        let actual_pos = start + pos;
-                        let end = actual_pos + query.len();
+                    for (match_start, _) in folded.lower.match_indices(&query) {
+                        let from = folded.source_of[match_start];
+                        let to = folded.source_of[match_start + query.len()];
 
-                        if actual_pos > start {
-                            final_spans.push(Span::styled(
-                                text[start..actual_pos].to_string(),
-                                span.style,
-                            ));
+                        if from > start {
+                            final_spans
+                                .push(Span::styled(text[start..from].to_string(), span.style));
                         }
 
                         final_spans.push(Span::styled(
-                            text[actual_pos..end].to_string(),
+                            text[from..to].to_string(),
                             Style::default()
                                 .bg(Color::DarkGray)
                                 .fg(Color::White)
                                 .add_modifier(Modifier::BOLD),
                         ));
 
-                        start = end;
+                        start = to;
                     }
 
                     if start < text.len() {
@@ -724,6 +757,63 @@ mod tests {
             app.search_state.results
         );
         assert_eq!(app.search_state.current_result_index, Some(0));
+    }
+
+    #[test]
+    fn test_highlight_survives_lowercase_expansion() {
+        // 'ẞ' (3 bytes) lowercases to 'ß' (2 bytes); byte offsets after it
+        // shift, and the old code sliced mid-character.
+        let temp_file = NamedTempFile::new().unwrap();
+        fs::write(&temp_file, "ẞq token\n").unwrap();
+
+        let mut app = App::new(
+            temp_file.path().to_path_buf(),
+            false,
+            ThemeColors::from_theme(crate::theme::Theme::default()),
+        )
+        .unwrap();
+
+        app.search_state.query = "q".to_string();
+        app.perform_search();
+
+        assert_eq!(app.search_state.results.len(), 1);
+        let line_text: String = app.highlighted_content.lines[0]
+            .spans
+            .iter()
+            .map(|s| s.content.as_ref())
+            .collect();
+        assert_eq!(
+            line_text, "▸ ẞq token",
+            "highlighting must preserve the source text"
+        );
+    }
+
+    #[test]
+    fn test_highlight_survives_lowercase_shrink() {
+        // 'İ' (2 bytes) lowercases to two chars (3 bytes); a match on 'i'
+        // covers only part of the expansion and must not panic.
+        let temp_file = NamedTempFile::new().unwrap();
+        fs::write(&temp_file, "İq token\n").unwrap();
+
+        let mut app = App::new(
+            temp_file.path().to_path_buf(),
+            false,
+            ThemeColors::from_theme(crate::theme::Theme::default()),
+        )
+        .unwrap();
+
+        app.search_state.query = "i".to_string();
+        app.perform_search();
+
+        let line_text: String = app.highlighted_content.lines[0]
+            .spans
+            .iter()
+            .map(|s| s.content.as_ref())
+            .collect();
+        assert_eq!(
+            line_text, "▸ İq token",
+            "highlighting must preserve the source text"
+        );
     }
 
     #[test]
