@@ -267,6 +267,13 @@ impl<'a> MarkdownLineBuilder<'a> {
             return;
         }
 
+        if self.in_image {
+            // Alt text is plain too; the styled span would leak onto an
+            // unrelated line after the placeholder.
+            self.image_alt.push_str(code);
+            return;
+        }
+
         let style = Style::default()
             .fg(self.renderer.theme_colors.inline_code_fg)
             .bg(self.renderer.theme_colors.inline_code_bg)
@@ -1035,6 +1042,29 @@ mod tests {
         assert!(
             lines_text.iter().any(|l| l.contains("image.png")),
             "should contain image source"
+        );
+    }
+
+    #[test]
+    fn test_image_alt_keeps_inline_code() {
+        let mut renderer =
+            MarkdownRenderer::new(ThemeColors::from_theme(crate::theme::Theme::default()));
+        renderer.content = "![alt `code` here](img.png)".to_string();
+
+        let text = renderer.render_to_text(80);
+        let lines_text: Vec<String> = text
+            .lines
+            .iter()
+            .map(|line| line.spans.iter().map(|s| s.content.as_ref()).collect())
+            .collect();
+
+        let placeholder = lines_text
+            .iter()
+            .find(|l| l.contains("img.png"))
+            .expect("image placeholder missing");
+        assert!(
+            placeholder.contains("alt code here"),
+            "alt text missing code span: {placeholder}"
         );
     }
 
