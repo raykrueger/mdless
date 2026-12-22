@@ -20,7 +20,7 @@ use ratatui::{
     widgets::{Block, Borders, Paragraph, Scrollbar, ScrollbarOrientation, ScrollbarState},
 };
 
-use crate::app::{App, AppMode};
+use crate::app::{App, AppMode, StatusMessage};
 
 pub fn draw(frame: &mut Frame, app: &mut App) {
     let chunks = Layout::default()
@@ -56,22 +56,41 @@ fn draw_header(frame: &mut Frame, area: Rect, app: &App) {
 }
 
 fn draw_content(frame: &mut Frame, area: Rect, app: &mut App) {
+    let watching = app.is_watching();
+    // In watch mode the inner column next to the left border is reserved
+    // for the change rail, so tracking changes never indents or reflows
+    // the body text.
+    let rail_width = u16::from(watching);
     app.set_viewport_height(area.height);
-    app.set_viewport_width(area.width.saturating_sub(2));
+    app.set_viewport_width(area.width.saturating_sub(2 + rail_width));
     let search_state = app.get_search_state();
+    let change_marker = app.get_change_marker();
     let content = if search_state.is_active && !search_state.results.is_empty() {
         app.get_highlighted_content().clone()
     } else {
         app.get_rendered_content().clone()
     };
 
+    let changed_lines = app.get_changed_lines();
+
     let scroll_offset = app.get_scroll_offset();
+
+    frame.render_widget(Block::default().borders(Borders::ALL), area);
+
+    let mut text_area = area.inner(ratatui::layout::Margin {
+        vertical: 1,
+        horizontal: 1,
+    });
+    if watching {
+        text_area.x = text_area.x.saturating_add(1);
+        text_area.width = text_area.width.saturating_sub(1);
+    }
+
     let paragraph = Paragraph::new(content)
-        .block(Block::default().borders(Borders::ALL))
         .scroll((u16::try_from(scroll_offset).unwrap_or(u16::MAX), 0))
         .wrap(ratatui::widgets::Wrap { trim: true });
 
-    frame.render_widget(paragraph, area);
+    frame.render_widget(paragraph, text_area);
 
     // Render scrollbar
     let scrollbar = Scrollbar::default()
@@ -91,6 +110,59 @@ fn draw_content(frame: &mut Frame, area: Rect, app: &mut App) {
         }),
         &mut scrollbar_state,
     );
+
+    if !changed_lines.is_empty() {
+        draw_change_rail(
+            frame,
+            area,
+            changed_lines,
+            scroll_offset,
+            text_area.height as usize,
+            change_marker,
+        );
+    }
+}
+
+/// Draw a one-column rail between the left border and the text with a tick
+/// for every changed line. Ticks are viewport-relative: a visible change
+/// sits on exactly the row of its line and moves with the text while
+/// scrolling; changes scrolled past clamp to the top edge, changes below
+/// the viewport clamp to the bottom edge. In watch mode the rail column is
+/// reserved and text never reaches it; in one-shot mode it briefly overlays
+/// the first text column until the marks are cleared.
+fn draw_change_rail(
+    frame: &mut Frame,
+    area: Rect,
+    changed_lines: &[usize],
+    scroll_offset: usize,
+    viewport_rows: usize,
+    color: Color,
+) {
+    let rail_x = area.left() + 1;
+    let rail_top = area.top() + 1;
+    let rail_height = area.height.saturating_sub(2) as usize; // inside the borders
+    if rail_height == 0 {
+        return;
+    }
+
+    let buffer = frame.buffer_mut();
+    for &line_index in changed_lines {
+        // Visible lines map 1:1 onto rows below the viewport top; anything
+        // else pins to the nearest rail edge. Assumes one row per rendered
+        // line, like the scrollbar does; wrapped paragraphs can drift.
+        let row = if line_index < scroll_offset {
+            0
+        } else {
+            (line_index - scroll_offset)
+                .min(viewport_rows.saturating_sub(1))
+                .min(rail_height - 1)
+        };
+        // LEFT half block: the tick hugs the left border and its cell's
+        // empty right half acts as padding before the text column.
+        buffer[(rail_x, rail_top + row as u16)]
+            .set_char('▌')
+            .set_style(Style::default().fg(color));
+    }
 }
 
 fn draw_search_bar(frame: &mut Frame, area: Rect, app: &App) {
@@ -132,22 +204,29 @@ fn draw_search_bar(frame: &mut Frame, area: Rect, app: &App) {
 }
 
 fn draw_footer(frame: &mut Frame, area: Rect, app: &App) {
-    let (text, color, title) = if let Some(msg) = app.get_status_message() {
-        (msg.to_string(), Color::Red, "Error")
-    } else {
-        let search_state = app.get_search_state();
-        let help_text = if search_state.is_active && !search_state.results.is_empty() {
-            if app.is_watching() {
-                "Press 'q' to quit | '/' to search | 'n'/'N' for next/prev | Watching for file changes..."
+    let (text, color, title) = match app.get_status_message() {
+        Some(StatusMessage::Error(msg)) => (msg.clone(), Color::Red, "Error"),
+        Some(StatusMessage::Info(msg)) => (msg.clone(), app.get_change_marker(), "Status"),
+        None => {
+            let search_state = app.get_search_state();
+            let help_text = if search_state.is_active && !search_state.results.is_empty() {
+                if app.is_watching() {
+                    "Press 'q' to quit | '/' to search | 'n'/'N' for next/prev | Watching for file changes..."
+                } else {
+                    "Press 'q' to quit | '/' to search | 'n'/'N' for next/prev | 'r' to reload"
+                }
+            } else if app.is_watching() {
+                "Press 'q' to quit | ↑/↓ or j/k to scroll | '/' to search | Watching for file changes..."
             } else {
-                "Press 'q' to quit | '/' to search | 'n'/'N' for next/prev | 'r' to reload"
-            }
-        } else if app.is_watching() {
-            "Press 'q' to quit | ↑/↓ or j/k to scroll | '/' to search | Watching for file changes..."
-        } else {
-            "Press 'q' to quit | ↑/↓ or j/k to scroll | '/' to search | 'r' to reload"
-        };
-        (help_text.to_string(), Color::Gray, "Help")
+                "Press 'q' to quit | ↑/↓ or j/k to scroll | '/' to search | 'r' to reload"
+            };
+            let text = if app.get_changed_lines().is_empty() {
+                help_text.to_string()
+            } else {
+                format!("{help_text} | 'c'/'C' next/prev change")
+            };
+            (text, Color::Gray, "Help")
+        }
     };
 
     let footer = Paragraph::new(Line::from(vec![Span::styled(

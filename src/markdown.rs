@@ -399,6 +399,11 @@ impl MarkdownRenderer {
         self.theme_colors = colors;
     }
 
+    /// Colors used for markdown rendering.
+    pub fn theme_colors(&self) -> &ThemeColors {
+        &self.theme_colors
+    }
+
     pub fn load_file<P: AsRef<Path>>(&mut self, path: P) -> Result<()> {
         self.content = fs::read_to_string(path)?;
         Ok(())

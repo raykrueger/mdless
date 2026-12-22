@@ -58,6 +58,8 @@ pub struct ThemeColors {
     pub table_header: Color,
     pub list_bullet: Color,
     pub image_placeholder: Color,
+    /// Marker color for lines that changed since the previous reload.
+    pub change_marker: Color,
     /// Syntect theme for code block syntax highlighting.
     pub syntect_theme: syntect::highlighting::Theme,
 }
@@ -111,6 +113,7 @@ impl ThemeColors {
             table_header: Color::Indexed(5),      // terminal magenta
             list_bullet: Color::Indexed(5),       // terminal magenta
             image_placeholder: Color::Indexed(6), // terminal cyan
+            change_marker: Color::Indexed(3),     // terminal yellow
             syntect_theme,
         }
     }
@@ -127,6 +130,7 @@ impl ThemeColors {
             table_header: Color::Rgb(255, 121, 198),
             list_bullet: Color::Rgb(255, 121, 198),
             image_placeholder: Color::Rgb(98, 114, 164),
+            change_marker: Color::Rgb(241, 250, 140), // yellow
             syntect_theme,
         }
     }
@@ -143,6 +147,7 @@ impl ThemeColors {
             table_header: Color::Rgb(211, 54, 130),       // magenta
             list_bullet: Color::Rgb(211, 54, 130),        // magenta
             image_placeholder: Color::Rgb(101, 185, 202), // cyan
+            change_marker: Color::Rgb(181, 137, 0),       // yellow
             syntect_theme,
         }
     }

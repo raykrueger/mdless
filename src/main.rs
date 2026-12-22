@@ -17,6 +17,7 @@ use clap::Parser;
 use std::path::PathBuf;
 
 mod app;
+mod diff;
 mod error;
 mod markdown;
 mod theme;
