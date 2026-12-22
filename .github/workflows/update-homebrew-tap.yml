@@ -1,0 +1,119 @@
+---
+name: Update Homebrew Tap
+
+# Keeps the mdless cask in raykrueger/homebrew-raykrueger in sync with
+# every release tag. Runs after release.yml publishes the macOS assets;
+# polls the release until both assets exist before regenerating the cask.
+
+'on':
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+env:
+  TAP_REPO: raykrueger/homebrew-raykrueger
+  CASK_PATH: Cask/mdless.rb
+
+jobs:
+  update-tap:
+    name: Update Homebrew Cask
+    runs-on: macos-latest
+
+    steps:
+      - name: Derive version from tag
+        id: version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag '${GITHUB_REF_NAME}' is not a semver tag (expected vX.Y.Z)"
+            exit 1
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Poll for release assets
+        id: assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v${{ steps.version.outputs.version }}"
+          arm_asset="mdless-macos-aarch64"
+          intel_asset="mdless-macos-x86_64"
+
+          for attempt in $(seq 1 20); do
+            echo "Attempt ${attempt}/20: checking assets on release ${tag}"
+            names="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${tag}" --jq '.assets[].name' 2>/dev/null || true)"
+            if echo "$names" | grep -qx "$arm_asset" && echo "$names" | grep -qx "$intel_asset"; then
+              echo "Both macOS release assets are published"
+              exit 0
+            fi
+            if [ "$attempt" -lt 20 ]; then
+              sleep 30
+            fi
+          done
+
+          echo "::error::Release ${tag} does not contain both ${arm_asset} and ${intel_asset} after the polling budget; tap left unchanged"
+          exit 1
+
+      - name: Compute SHA-256 checksums
+        id: checksums
+        run: |
+          tag="v${{ steps.version.outputs.version }}"
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}"
+          tmp="$(mktemp -d)"
+
+          for arch in aarch64 x86_64; do
+            asset="mdless-macos-${arch}"
+            if ! curl -fsSL --retry 3 -o "${tmp}/${asset}" "${base}/${asset}"; then
+              echo "::error::Failed to download ${asset} from ${base}/${asset}"
+              exit 1
+            fi
+            digest="$(shasum -a 256 "${tmp}/${asset}" | cut -d' ' -f1)"
+            echo "${arch}_sha256=${digest}" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Check out tap repository
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.TAP_REPO }}
+          token: ${{ secrets.TAP_GITHUB_TOKEN }}
+          path: tap
+
+      - name: Regenerate cask
+        run: |
+          version="${{ steps.version.outputs.version }}"
+          arm_sha="${{ steps.checksums.outputs.aarch64_sha256 }}"
+          intel_sha="${{ steps.checksums.outputs.x86_64_sha256 }}"
+          cask="tap/${{ env.CASK_PATH }}"
+
+          sed -i '' \
+            -e "s/^  version \".*\"/  version \"${version}\"/" \
+            -e "s/^  sha256 arm:  \".*\"/  sha256 arm:  \"${arm_sha}\"/" \
+            -e "s/^          intel: \".*\"/          intel: \"${intel_sha}\"/" \
+            "$cask"
+
+          echo "--- regenerated cask ---"
+          cat "$cask"
+
+      - name: Style-check cask
+        run: brew style tap/${{ env.CASK_PATH }}
+
+      - name: Audit cask
+        run: brew audit --strict --online tap/${{ env.CASK_PATH }}
+
+      - name: Commit and push
+        run: |
+          cd tap
+          git config user.name "mdless-release-bot"
+          git config user.email "raykrueger@users.noreply.github.com"
+
+          if git diff --quiet; then
+            echo "Cask already up to date; nothing to commit"
+            exit 0
+          fi
+
+          git add ${{ env.CASK_PATH }}
+          git commit -s -m "Update mdless to ${{ steps.version.outputs.version }}"
+          git push origin main
