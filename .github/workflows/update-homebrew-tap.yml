@@ -15,7 +15,7 @@ permissions:
 
 env:
   TAP_REPO: raykrueger/homebrew-raykrueger
-  CASK_PATH: Cask/mdless.rb
+  CASK_PATH: Casks/mdless.rb
 
 jobs:
   update-tap:

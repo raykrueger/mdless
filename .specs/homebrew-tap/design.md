@@ -21,7 +21,7 @@ result. No changes to the existing build pipeline.
 ```
 mdless repo                          tap repo
 ┌────────────────────────┐   push    ┌──────────────────────────┐
-│ .github/workflows/     │ ────────▶ │ Cask/mdless.rb           │
+│ .github/workflows/     │ ────────▶ │ Casks/mdless.rb           │
 │ update-homebrew-tap.yml│  (token)  │                          │
 └────────────────────────┘           └──────────────────────────┘
         ▲  tag push                        ▲
@@ -36,12 +36,12 @@ mdless repo                          tap repo
 Data flow: tag `vX.Y.Z` → `release.yml` builds and publishes
 `mdless-macos-aarch64` / `mdless-macos-x86_64` → `update-homebrew-tap.yml`
 polls the GitHub API for those assets, downloads them, computes SHA-256,
-regenerates `Cask/mdless.rb`, audits it with `brew style`, and pushes to the
+regenerates `Casks/mdless.rb`, audits it with `brew style`, and pushes to the
 tap repo's `main`.
 
 ## Components and Interfaces
 
-### Cask file (`Cask/mdless.rb` in tap repo)
+### Cask file (`Casks/mdless.rb` in tap repo)
 - **Responsibility**: tell Homebrew where to download mdless for the current
   architecture and how to install/verify it (R-001 … R-011).
 - **Interface**: standard Homebrew cask DSL.
@@ -99,11 +99,11 @@ Steps:
 4. **Regenerate cask**: checkout the tap repo at `main` using
    `TAP_GITHUB_TOKEN` (`actions/checkout@v4` with `repository:` override),
    then replace the `version` line and both `sha256` values in
-   `Cask/mdless.rb` via `sed`. Template-based substitution keeps the file
+   `Casks/mdless.rb` via `sed`. Template-based substitution keeps the file
    shape identical to the reviewed cask and avoids interactive `brew create`
    (see Design Decisions).
-5. **Audit**: run `brew style Cask/mdless.rb` (fail on violations, NFR-002)
-   and `brew audit --strict --online Cask/mdless.rb` to verify the declared
+5. **Audit**: run `brew style Casks/mdless.rb` (fail on violations, NFR-002)
+   and `brew audit --strict --online Casks/mdless.rb` to verify the declared
    URLs and checksums resolve (supports R-007, R-012).
 6. **Commit & push**: `git commit -s` + `git push` to `main` of the tap
    repo using `TAP_GITHUB_TOKEN` (R-013). Commit message:
