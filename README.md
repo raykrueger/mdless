@@ -20,10 +20,10 @@ A fast, terminal-based markdown file viewer built with Rust.
 
 ```bash
 brew tap raykrueger/tap
-brew install --cask mdless
+brew install --cask mdless-rs
 ```
 
-No Rust toolchain or manual download needed. New releases are picked up with `brew upgrade mdless`.
+No Rust toolchain or manual download needed. New releases are picked up with `brew upgrade mdless-rs`.
 
 ### Download from GitHub Releases (Recommended)
 

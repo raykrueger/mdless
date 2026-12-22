@@ -15,7 +15,7 @@ permissions:
 
 env:
   TAP_REPO: raykrueger/homebrew-tap
-  CASK_PATH: Casks/mdless.rb
+  CASK_PATH: Casks/mdless-rs.rb
 
 jobs:
   update-tap:
@@ -42,8 +42,8 @@ jobs:
           arm_asset="mdless-macos-aarch64"
           intel_asset="mdless-macos-x86_64"
 
-          for attempt in $(seq 1 20); do
-            echo "Attempt ${attempt}/20: checking assets on release ${tag}"
+          for attempt in $(seq 1 60); do
+            echo "Attempt ${attempt}/60: checking assets on release ${tag}"
             names="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${tag}" --jq '.assets[].name' 2>/dev/null || true)"
             if echo "$names" | grep -qx "$arm_asset" && echo "$names" | grep -qx "$intel_asset"; then
               echo "Both macOS release assets are published"
@@ -90,8 +90,8 @@ jobs:
 
           sed -i '' \
             -e "s/^  version \".*\"/  version \"${version}\"/" \
-            -e "s/^  sha256 arm:  \".*\"/  sha256 arm:  \"${arm_sha}\"/" \
-            -e "s/^          intel: \".*\"/          intel: \"${intel_sha}\"/" \
+            -e "s/^  sha256 arm: *\".*\"/  sha256 arm:   \"${arm_sha}\"/" \
+            -e "s/^ *intel: \".*\"/         intel: \"${intel_sha}\"/" \
             "$cask"
 
           echo "--- regenerated cask ---"
@@ -101,7 +101,12 @@ jobs:
         run: brew style tap/${{ env.CASK_PATH }}
 
       - name: Audit cask
-        run: brew audit --strict --online tap/${{ env.CASK_PATH }}
+        run: |
+          tap_dir="$(brew --repository)/Library/Taps/raykrueger/homebrew-tap"
+          mkdir -p "$(dirname "$tap_dir")"
+          ln -sfn "$PWD/tap" "$tap_dir"
+          brew trust --tap raykrueger/tap
+          brew audit --cask --strict --online raykrueger/tap/mdless-rs
 
       - name: Commit and push
         run: |
