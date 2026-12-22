@@ -2,6 +2,7 @@
 name = "mdless"
 version = "0.2.9"
 edition = "2024"
+rust-version = "1.99"
 authors = ["Ray Krueger <raykrueger@gmail.com>"]
 description = "A terminal-based markdown file viewer"
 license = "Apache-2.0"
