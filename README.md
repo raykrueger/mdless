@@ -16,6 +16,15 @@ A fast, terminal-based markdown file viewer built with Rust.
 
 ## Installation
 
+### Homebrew (macOS)
+
+```bash
+brew tap raykrueger/raykrueger
+brew install --cask mdless
+```
+
+No Rust toolchain or manual download needed. New releases are picked up with `brew upgrade mdless`.
+
 ### Download from GitHub Releases (Recommended)
 
 Download the latest pre-built binary for your platform from the [releases page](https://github.com/raykrueger/mdless/releases):
