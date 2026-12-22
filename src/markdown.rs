@@ -260,6 +260,13 @@ impl<'a> MarkdownLineBuilder<'a> {
     }
 
     fn handle_code(&mut self, code: &str) {
+        if self.in_table_cell {
+            // Cells render as plain strings; keep the raw code text instead
+            // of the padded styling used for paragraph-level inline code.
+            self.table_current_cell.push_str(code);
+            return;
+        }
+
         let style = Style::default()
             .fg(self.renderer.theme_colors.inline_code_fg)
             .bg(self.renderer.theme_colors.inline_code_bg)
@@ -958,6 +965,29 @@ mod tests {
                 "border lines should all be equal width"
             );
         }
+    }
+
+    #[test]
+    fn test_table_cell_keeps_inline_code() {
+        let mut renderer =
+            MarkdownRenderer::new(ThemeColors::from_theme(crate::theme::Theme::default()));
+        renderer.content = "| Key | Action |\n| --- | --- |\n| `q` | Quit |".to_string();
+
+        let text = renderer.render_to_text(80);
+        let lines_text: Vec<String> = text
+            .lines
+            .iter()
+            .map(|line| line.spans.iter().map(|s| s.content.as_ref()).collect())
+            .collect();
+
+        // The 'q' cell is lowercase while 'Quit' is capitalized, so a
+        // lowercase 'q' in the body row can only come from the code span.
+        // It used to be dropped from the cell and leaked past the table.
+        let row = lines_text
+            .iter()
+            .find(|l| l.contains("Quit"))
+            .expect("body row missing");
+        assert!(row.contains('q'), "inline code missing from cell: {row}");
     }
 
     #[test]
