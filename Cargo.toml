@@ -18,24 +18,22 @@ path = "src/main.rs"
 
 [dependencies]
 # TUI framework
-ratatui = "0.29"
+ratatui = "0.30"
 crossterm = "0.29"
 
 # Markdown parsing and rendering
 pulldown-cmark = "0.13"
-syntect = "5.1"
+syntect = "5.3"
 
 # CLI argument parsing
-clap = { version = "4.4", features = ["derive"] }
+clap = { version = "4.6", features = ["derive"] }
 
 # File system operations
-notify = "8.2"
+notify = "9.0"
 
 # Error handling
 anyhow = "1.0"
 thiserror = "2.0"
 
 [dev-dependencies]
-criterion = "0.7"
-proptest = "1.0"
-tempfile = "3.8"
+tempfile = "3.27"
