@@ -17,10 +17,10 @@ workflow already produces per-architecture macOS binaries, so a cask (binary
 distribution) is viable with no changes to the build pipeline.
 
 ## Goals
-- A public Homebrew tap repository (`raykrueger/homebrew-raykrueger`)
+- A public Homebrew tap repository (`raykrueger/homebrew-tap`)
   containing an `mdless` cask.
 - Users on both Apple Silicon and Intel Macs can install the correct binary
-  via `brew tap raykrueger/raykrueger && brew install --cask mdless`.
+  via `brew tap raykrueger/tap && brew install --cask mdless`.
 - Every new release tag updates the cask (version, URLs, SHA-256 checksums)
   automatically via a GitHub Action — no manual formula maintenance.
 

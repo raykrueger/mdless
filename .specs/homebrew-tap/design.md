@@ -81,7 +81,7 @@ Notes:
 ### Update workflow (`.github/workflows/update-homebrew-tap.yml` in mdless repo)
 - **Responsibility**: keep the cask in sync with the latest release (R-012 … R-016, NFR-002, NFR-003).
 - **Interface**: GitHub Actions; triggered by `push` of tags `v*`.
-- **Dependencies**: GitHub REST API (release asset list/download), `brew` CLI (style/audit), a fine-grained PAT stored as repo secret `TAP_GITHUB_TOKEN` with Contents: Write on `raykrueger/homebrew-raykrueger` only (manual setup, NFR-003).
+- **Dependencies**: GitHub REST API (release asset list/download), `brew` CLI (style/audit), a fine-grained PAT stored as repo secret `TAP_GITHUB_TOKEN` with Contents: Write on `raykrueger/homebrew-tap` only (manual setup, NFR-003).
 
 Steps:
 1. **Resolve version** from the pushed tag: `GITHUB_REF_NAME` minus the `v`
@@ -194,7 +194,7 @@ No retries on push; a failed run is diagnosed and the tag re-pushed.
    arm → `mdless-macos-aarch64` and intel → `mdless-macos-x86_64` (R-005,
    R-006).
 6. **Cask installability (manual, one-time)**: WHEN a user runs
-   `brew tap raykrueger/raykrueger && brew install --cask mdless` on a
+   `brew tap raykrueger/tap && brew install --cask mdless` on a
    macOS machine, THE SYSTEM SHALL place an executable `mdless` on PATH that
    answers `mdless --version` (R-009, R-010). This is executed manually at
    rollout since it requires a real macOS user install.

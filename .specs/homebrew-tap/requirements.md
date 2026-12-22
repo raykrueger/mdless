@@ -18,7 +18,7 @@ keeps the cask in sync with every release.
 
 **Cask metadata and behavior**
 
-- R-001 THE SYSTEM SHALL provide a cask file at `Casks/mdless.rb` in the tap repository `raykrueger/homebrew-raykrueger`
+- R-001 THE SYSTEM SHALL provide a cask file at `Casks/mdless.rb` in the tap repository `raykrueger/homebrew-tap`
 - R-002 THE CASK SHALL declare the cask name `mdless`
 - R-003 THE CASK SHALL declare the homepage `https://github.com/raykrueger/mdless`
 - R-004 THE CASK SHALL declare the license `Apache-2.0`
@@ -33,7 +33,7 @@ keeps the cask in sync with every release.
 **Automated tap updates**
 
 - R-012 WHEN a `v*` tag is pushed to `raykrueger/mdless` AND the GitHub release for that tag exists with both macOS assets published THE UPDATE WORKFLOW SHALL regenerate `Casks/mdless.rb` with the new version, asset URLs, and SHA-256 checksums computed from the published release assets
-- R-013 WHEN the workflow regenerates the cask file THE UPDATE WORKFLOW SHALL commit and push the change to the `main` branch of `raykrueger/homebrew-raykrueger`
+- R-013 WHEN the workflow regenerates the cask file THE UPDATE WORKFLOW SHALL commit and push the change to the `main` branch of `raykrueger/homebrew-tap`
 - R-014 WHEN the GitHub release does not contain both `mdless-macos-aarch64` and `mdless-macos-x86_64` assets THE UPDATE WORKFLOW SHALL fail without committing any change to the tap repository
 - R-015 WHEN the SHA-256 for either macOS asset cannot be determined THE UPDATE WORKFLOW SHALL fail without committing any change to the tap repository
 - R-016 THE UPDATE WORKFLOW SHALL derive the version string from the pushed tag, not from `Cargo.toml`

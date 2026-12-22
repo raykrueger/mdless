@@ -1,7 +1,7 @@
 ---
 name: Update Homebrew Tap
 
-# Keeps the mdless cask in raykrueger/homebrew-raykrueger in sync with
+# Keeps the mdless cask in raykrueger/homebrew-tap in sync with
 # every release tag. Runs after release.yml publishes the macOS assets;
 # polls the release until both assets exist before regenerating the cask.
 
@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 env:
-  TAP_REPO: raykrueger/homebrew-raykrueger
+  TAP_REPO: raykrueger/homebrew-tap
   CASK_PATH: Casks/mdless.rb
 
 jobs:

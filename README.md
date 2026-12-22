@@ -19,7 +19,7 @@ A fast, terminal-based markdown file viewer built with Rust.
 ### Homebrew (macOS)
 
 ```bash
-brew tap raykrueger/raykrueger
+brew tap raykrueger/tap
 brew install --cask mdless
 ```
 
